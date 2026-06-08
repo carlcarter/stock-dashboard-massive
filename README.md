@@ -2,6 +2,10 @@
 
 A Salesforce Lightning Web Component that retrieves and visualises live stock and company data from the [Massive.com](https://massive.com) REST API directly inside a Salesforce org. It works as a standalone dashboard on any Lightning page, and when placed on an Account record page it automatically reads the ticker symbol from `Account.Ticker__c`.
 
+![Market Intelligence Dashboard summary view](images/example-summary.png)
+
+> [View detailed screenshot](images/example-detailed.png)
+
 ---
 
 ## What it does
