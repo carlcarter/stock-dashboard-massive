@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomMetadata xmlns="http://soap.sforce.com/2006/04/metadata" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+    <label>Default</label>
+    <protected>false</protected>
+    <values>
+        <field>Base_URL__c</field>
+        <value xsi:type="xsd:string">https://api.massive.com</value>
+    </values>
+    <values>
+        <!-- ============================================================
+             AFTER DEPLOYMENT: paste your real Massive.com API key below,
+             replacing PASTE_API_KEY_HERE.
+
+             Either edit this file and redeploy, OR go to:
+             Setup > Custom Metadata Types > Massive API Config
+             > Manage Records > Default > Edit > API Key field.
+             ============================================================ -->
+        <field>API_Key__c</field>
+        <value xsi:type="xsd:string">PASTE_API_KEY_HERE</value>
+    </values>
+</CustomMetadata>

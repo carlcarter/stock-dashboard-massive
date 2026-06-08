@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <description>Configuration for the Massive.com REST API. Add or update the Default record to set your API key and base URL.</description>
+    <label>Massive API Config</label>
+    <pluralLabel>Massive API Configs</pluralLabel>
+    <visibility>Public</visibility>
+</CustomObject>

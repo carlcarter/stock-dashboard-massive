@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
+    <label>Market Intelligence Dashboard</label>
+    <description>Grants access to the Market Intelligence Dashboard LWC. Assign to any user who needs to view the component on a Lightning page.</description>
+    <hasActivationRequired>false</hasActivationRequired>
+
+    <!-- Apex controller access — required for all @AuraEnabled callouts -->
+    <classAccesses>
+        <apexClass>MassiveApiController</apexClass>
+        <enabled>true</enabled>
+    </classAccesses>
+
+    <!-- Read access to Account.Ticker__c — required when component is on a record page -->
+    <fieldPermissions>
+        <field>Account.Ticker__c</field>
+        <readable>true</readable>
+        <editable>false</editable>
+    </fieldPermissions>
+
+</PermissionSet>

@@ -1,0 +1,606 @@
+<template>
+    <div class="dashboard-root">
+
+        <!-- ── Header ──────────────────────────────────────────────────────── -->
+        <div class="dashboard-header">
+            <div class="header-content">
+                <div class="header-titles">
+                    <h1 class="header-title">Market Intelligence Dashboard</h1>
+                    <p class="header-subtitle">Live company reference data and recent market news powered by Massive.com</p>
+                </div>
+                <div class="header-controls">
+                    <div class="search-row">
+                        <div class="search-input-wrap">
+                            <lightning-input
+                                type="text"
+                                label="Ticker Override"
+                                value={overrideTicker}
+                                placeholder={activeTicker}
+                                maxlength="7"
+                                field-level-help="Overrides the ticker from the Account record. Leave blank to use the record value."
+                                class="ticker-input"
+                                onchange={handleTickerChange}
+                                onkeydown={handleKeyDown}
+                            ></lightning-input>
+                        </div>
+                        <div class="date-input-wrap">
+                            <lightning-input
+                                type="date"
+                                label="As of Date (optional)"
+                                value={overviewDate}
+                                class="date-input"
+                                onchange={handleDateChange}
+                            ></lightning-input>
+                        </div>
+                        <div class="limit-wrap">
+                            <lightning-combobox
+                                label="News Limit"
+                                value={newsLimit}
+                                options={limitOptions}
+                                onchange={handleLimitChange}
+                            ></lightning-combobox>
+                        </div>
+                    </div>
+                    <div class="button-row">
+                        <lightning-button
+                            label="Search"
+                            variant="brand"
+                            icon-name="utility:search"
+                            disabled={searchButtonDisabled}
+                            onclick={handleSearch}
+                        ></lightning-button>
+                        <lightning-button
+                            label="Refresh"
+                            variant="neutral"
+                            icon-name="utility:refresh"
+                            disabled={isLoading}
+                            onclick={handleRefresh}
+                        ></lightning-button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ── Loading spinner ─────────────────────────────────────────────── -->
+        <template if:true={isLoading}>
+            <div class="spinner-container">
+                <lightning-spinner alternative-text="Loading market data" size="large" variant="brand"></lightning-spinner>
+                <p class="spinner-label">Fetching data for {activeTicker}…</p>
+            </div>
+        </template>
+
+        <!-- ── Global error banner ─────────────────────────────────────────── -->
+        <template if:true={hasErrorMessage}>
+            <div class="error-banner" role="alert">
+                <lightning-icon icon-name="utility:error" size="small" variant="error"></lightning-icon>
+                <span>{errorMessage}</span>
+            </div>
+        </template>
+
+        <!-- ── Main content (shown when not loading) ──────────────────────── -->
+        <template if:false={isLoading}>
+
+            <!-- ── Company overview hero ──────────────────────────────────── -->
+            <template if:true={hasCompany}>
+                <div class="section company-hero-section">
+                    <div class="company-hero-card">
+
+                        <!-- Logo / identity -->
+                        <div class="company-identity">
+                            <template if:true={company.displayLogoUrl}>
+                                <div class="company-logo-wrap">
+                                    <img
+                                        src={company.displayLogoUrl}
+                                        alt={company.name}
+                                        class="company-logo"
+                                        onerror={handleImageError}
+                                    />
+                                </div>
+                            </template>
+                            <div class="company-name-block">
+                                <h2 class="company-name">{company.name}</h2>
+                                <div class="company-meta-row">
+                                    <span class="ticker-badge">{company.ticker}</span>
+                                    <span class={company.activeClass}>{company.activeLabel}</span>
+                                    <span class="exchange-chip">{company.primaryExchange}</span>
+                                    <span class="market-chip">{company.marketDisplay}</span>
+                                    <span class="locale-chip">{company.localeDisplay}</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Key hero metrics -->
+                        <div class="hero-metrics-grid">
+                            <div class="hero-metric">
+                                <span class="hero-metric-label">Market Cap</span>
+                                <span class="hero-metric-value">{company.formattedMarketCap}</span>
+                            </div>
+                            <div class="hero-metric">
+                                <span class="hero-metric-label">Employees</span>
+                                <span class="hero-metric-value">{company.formattedEmployees}</span>
+                            </div>
+                            <div class="hero-metric">
+                                <span class="hero-metric-label">Currency</span>
+                                <span class="hero-metric-value">{company.currencyDisplay}</span>
+                            </div>
+                            <div class="hero-metric">
+                                <span class="hero-metric-label">Listed</span>
+                                <span class="hero-metric-value">{company.formattedListDate}</span>
+                            </div>
+                            <div class="hero-metric">
+                                <span class="hero-metric-label">SIC</span>
+                                <span class="hero-metric-value">{company.sicDescription}</span>
+                            </div>
+                            <template if:true={company.phoneNumber}>
+                                <div class="hero-metric">
+                                    <span class="hero-metric-label">Phone</span>
+                                    <span class="hero-metric-value">{company.phoneNumber}</span>
+                                </div>
+                            </template>
+                            <template if:true={company.formattedAddress}>
+                                <div class="hero-metric hero-metric-wide">
+                                    <span class="hero-metric-label">Address</span>
+                                    <span class="hero-metric-value">{company.formattedAddress}</span>
+                                </div>
+                            </template>
+                            <template if:true={company.homepageUrl}>
+                                <div class="hero-metric">
+                                    <span class="hero-metric-label">Website</span>
+                                    <a
+                                        href={company.homepageUrl}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        class="hero-link"
+                                    >{company.homepageUrl}</a>
+                                </div>
+                            </template>
+                        </div>
+                    </div>
+                </div>
+            </template>
+
+            <!-- Overview error -->
+            <template if:true={hasOverviewError}>
+                <div class="section">
+                    <div class="inline-error">
+                        <lightning-icon icon-name="utility:warning" size="small" variant="warning"></lightning-icon>
+                        <span>Company overview: {overviewError}</span>
+                    </div>
+                </div>
+            </template>
+
+            <!-- ── Description ────────────────────────────────────────────── -->
+            <template if:true={company.description}>
+                <div class="section">
+                    <div class="section-card">
+                        <h3 class="section-heading">About {company.name}</h3>
+                        <p class="company-description">{company.description}</p>
+                    </div>
+                </div>
+            </template>
+
+            <!-- ── RSI chart ──────────────────────────────────────────────── -->
+            <template if:true={hasRsi}>
+                <div class="section">
+                    <div class="section-card">
+                        <h3 class="section-heading">
+                            Relative Strength Index (RSI-14, Daily)
+                            <span class="article-count-label">({rsi.length} data points)</span>
+                        </h3>
+
+                        <!-- Latest value + zone badge -->
+                        <div class="rsi-meta-row">
+                            <div class="rsi-latest-block">
+                                <span class="rsi-latest-label">Latest RSI</span>
+                                <span class="rsi-latest-value">{rsiChart.latestVal}</span>
+                                <span class="rsi-latest-date">as of {rsiChart.latestDate}</span>
+                            </div>
+                            <span class={rsiChart.latestZoneClass}>{rsiChart.latestZoneLabel}</span>
+                            <div class="rsi-legend">
+                                <span class="legend-item legend-overbought">Overbought (&gt;70)</span>
+                                <span class="legend-item legend-neutral">Neutral (30–70)</span>
+                                <span class="legend-item legend-oversold">Oversold (&lt;30)</span>
+                            </div>
+                        </div>
+
+                        <!-- SVG chart — no external libraries -->
+                        <div class="rsi-chart-wrap">
+                            <svg class="rsi-svg" viewBox={rsiChart.viewBox} preserveAspectRatio="none" aria-label="RSI chart">
+
+                                <!-- Zone fills -->
+                                <rect class="rsi-zone-fill rsi-zone-fill-ob"
+                                    x={rsiChart.chartLeft} y={rsiChart.obTop}
+                                    width="764" height={rsiChart.obHeight}></rect>
+                                <rect class="rsi-zone-fill rsi-zone-fill-os"
+                                    x={rsiChart.chartLeft} y={rsiChart.osTop}
+                                    width="764" height={rsiChart.osHeight}></rect>
+
+                                <!-- Horizontal zone reference lines -->
+                                <line class="rsi-ref-line rsi-ref-ob"
+                                    x1={rsiChart.chartLeft} y1={rsiChart.y70}
+                                    x2={rsiChart.chartRight} y2={rsiChart.y70}></line>
+                                <line class="rsi-ref-line rsi-ref-mid"
+                                    x1={rsiChart.chartLeft} y1={rsiChart.y50}
+                                    x2={rsiChart.chartRight} y2={rsiChart.y50}></line>
+                                <line class="rsi-ref-line rsi-ref-os"
+                                    x1={rsiChart.chartLeft} y1={rsiChart.y30}
+                                    x2={rsiChart.chartRight} y2={rsiChart.y30}></line>
+
+                                <!-- Chart baseline -->
+                                <line class="rsi-axis-line"
+                                    x1={rsiChart.chartLeft} y1={rsiChart.chartBottom}
+                                    x2={rsiChart.chartRight} y2={rsiChart.chartBottom}></line>
+
+                                <!-- Area fill under line -->
+                                <path class="rsi-area" d={rsiChart.areaPath}></path>
+
+                                <!-- RSI line -->
+                                <path class="rsi-line" d={rsiChart.linePath}></path>
+
+                                <!-- Y-axis labels -->
+                                <template for:each={rsiChart.yLabels} for:item="yl">
+                                    <text key={yl.text} class="rsi-axis-text rsi-y-label"
+                                        x="32" y={yl.y}>{yl.text}</text>
+                                </template>
+
+                                <!-- X-axis date labels -->
+                                <template for:each={rsiChart.xLabels} for:item="xl">
+                                    <text key={xl.text} class="rsi-axis-text rsi-x-label"
+                                        x={xl.x} y={xl.y}>{xl.text}</text>
+                                </template>
+
+                            </svg>
+                        </div>
+
+                    </div>
+                </div>
+            </template>
+
+            <!-- RSI error -->
+            <template if:true={hasRsiError}>
+                <div class="section">
+                    <div class="inline-error">
+                        <lightning-icon icon-name="utility:warning" size="small" variant="warning"></lightning-icon>
+                        <span>RSI: {rsiError}</span>
+                    </div>
+                </div>
+            </template>
+
+            <!-- ── SMA price chart ───────────────────────────────────────── -->
+            <template if:true={hasSma}>
+                <div class="section">
+                    <div class="section-card">
+                        <h3 class="section-heading">
+                            Price Chart (SMA-10 Close, Daily)
+                            <span class="article-count-label">({smaChart.pointCount} data points · {smaChart.firstDate} – {smaChart.latestDate})</span>
+                        </h3>
+
+                        <!-- Latest value + trend -->
+                        <div class="rsi-meta-row">
+                            <div class="rsi-latest-block">
+                                <span class="rsi-latest-label">Latest SMA</span>
+                                <span class="rsi-latest-value">{smaChart.latestVal}</span>
+                                <span class="rsi-latest-date">as of {smaChart.latestDate}</span>
+                            </div>
+                            <span class={smaChart.trendClass}>{smaChart.trendLabel}</span>
+                        </div>
+
+                        <!-- SVG chart -->
+                        <div class="rsi-chart-wrap">
+                            <svg class="rsi-svg" viewBox={smaChart.viewBox} preserveAspectRatio="none" aria-label="Price chart">
+
+                                <!-- Horizontal guide lines -->
+                                <template for:each={smaChart.yGuides} for:item="g">
+                                    <line key={g.label} class="sma-guide-line"
+                                        x1={smaChart.chartLeft} y1={g.y}
+                                        x2={smaChart.chartRight} y2={g.y}></line>
+                                </template>
+
+                                <!-- Baseline -->
+                                <line class="rsi-axis-line"
+                                    x1={smaChart.chartLeft} y1={smaChart.chartBottom}
+                                    x2={smaChart.chartRight} y2={smaChart.chartBottom}></line>
+
+                                <!-- Area fill -->
+                                <path class="sma-area" d={smaChart.areaPath}></path>
+
+                                <!-- Price line -->
+                                <path class="sma-line" d={smaChart.linePath}></path>
+
+                                <!-- Y-axis labels -->
+                                <template for:each={smaChart.yGuides} for:item="yl">
+                                    <text key={yl.label} class="rsi-axis-text sma-y-label"
+                                        x="52" y={yl.y}>{yl.label}</text>
+                                </template>
+
+                                <!-- X-axis date labels -->
+                                <template for:each={smaChart.xLabels} for:item="xl">
+                                    <text key={xl.text} class="rsi-axis-text rsi-x-label"
+                                        x={xl.x} y={xl.y}>{xl.text}</text>
+                                </template>
+
+                            </svg>
+                        </div>
+
+                    </div>
+                </div>
+            </template>
+
+            <!-- SMA error -->
+            <template if:true={hasSmaError}>
+                <div class="section">
+                    <div class="inline-error">
+                        <lightning-icon icon-name="utility:warning" size="small" variant="warning"></lightning-icon>
+                        <span>Price chart: {smaError}</span>
+                    </div>
+                </div>
+            </template>
+
+            <!-- ── Key metrics grid ───────────────────────────────────────── -->
+            <template if:true={hasCompany}>
+                <div class="section">
+                    <div class="section-card">
+                        <h3 class="section-heading">Reference Data</h3>
+                        <div class="metrics-grid">
+
+                            <div class="metric-card">
+                                <span class="metric-label">Market Cap</span>
+                                <span class="metric-value">{company.formattedMarketCap}</span>
+                            </div>
+                            <div class="metric-card">
+                                <span class="metric-label">Weighted Shares Out.</span>
+                                <span class="metric-value">{company.formattedWeightedShares}</span>
+                            </div>
+                            <div class="metric-card">
+                                <span class="metric-label">Share Class Shares Out.</span>
+                                <span class="metric-value">{company.formattedShareClassShares}</span>
+                            </div>
+                            <div class="metric-card">
+                                <span class="metric-label">Round Lot</span>
+                                <span class="metric-value">{company.roundLot}</span>
+                            </div>
+                            <div class="metric-card">
+                                <span class="metric-label">Type</span>
+                                <span class="metric-value">{company.type}</span>
+                            </div>
+                            <div class="metric-card">
+                                <span class="metric-label">SIC Code</span>
+                                <span class="metric-value">{company.sicCode}</span>
+                            </div>
+                            <div class="metric-card">
+                                <span class="metric-label">Ticker Root</span>
+                                <span class="metric-value">{company.tickerRoot}</span>
+                            </div>
+                            <template if:true={company.tickerSuffix}>
+                                <div class="metric-card">
+                                    <span class="metric-label">Ticker Suffix</span>
+                                    <span class="metric-value">{company.tickerSuffix}</span>
+                                </div>
+                            </template>
+                            <div class="metric-card metric-card-wide">
+                                <span class="metric-label">CIK</span>
+                                <span class="metric-value">{company.cik}</span>
+                            </div>
+                            <div class="metric-card metric-card-wide">
+                                <span class="metric-label">Composite FIGI</span>
+                                <span class="metric-value">{company.compositeFigi}</span>
+                            </div>
+                            <div class="metric-card metric-card-wide">
+                                <span class="metric-label">Share Class FIGI</span>
+                                <span class="metric-value">{company.shareClassFigi}</span>
+                            </div>
+
+                        </div>
+                    </div>
+                </div>
+            </template>
+
+            <!-- ── Sentiment summary ──────────────────────────────────────── -->
+            <template if:true={sentimentSummary.hasSentiment}>
+                <div class="section">
+                    <div class="section-card">
+                        <h3 class="section-heading">News Sentiment Summary
+                            <span class="article-count-label">({articleCount} articles, {sentimentSummary.total} insights)</span>
+                        </h3>
+                        <div class="sentiment-overview">
+                            <div class="sentiment-stat sentiment-stat-positive">
+                                <span class="sentiment-count">{sentimentSummary.positive}</span>
+                                <span class="sentiment-stat-label">Positive</span>
+                            </div>
+                            <div class="sentiment-stat sentiment-stat-neutral">
+                                <span class="sentiment-count">{sentimentSummary.neutral}</span>
+                                <span class="sentiment-stat-label">Neutral</span>
+                            </div>
+                            <div class="sentiment-stat sentiment-stat-negative">
+                                <span class="sentiment-count">{sentimentSummary.negative}</span>
+                                <span class="sentiment-stat-label">Negative</span>
+                            </div>
+                        </div>
+                        <div class="sentiment-bar-track">
+                            <div
+                                class="sentiment-bar-segment segment-positive"
+                                style={sentimentSummary.positiveWidth}
+                                title={sentimentSummary.positiveLabel}
+                            ></div>
+                            <div
+                                class="sentiment-bar-segment segment-neutral"
+                                style={sentimentSummary.neutralWidth}
+                                title={sentimentSummary.neutralLabel}
+                            ></div>
+                            <div
+                                class="sentiment-bar-segment segment-negative"
+                                style={sentimentSummary.negativeWidth}
+                                title={sentimentSummary.negativeLabel}
+                            ></div>
+                        </div>
+                        <div class="sentiment-bar-labels">
+                            <span class="bar-label-positive">{sentimentSummary.positiveLabel} positive</span>
+                            <span class="bar-label-neutral">{sentimentSummary.neutralLabel} neutral</span>
+                            <span class="bar-label-negative">{sentimentSummary.negativeLabel} negative</span>
+                        </div>
+                    </div>
+                </div>
+            </template>
+
+            <!-- ── News section ───────────────────────────────────────────── -->
+            <div class="section">
+                <div class="section-card">
+                    <h3 class="section-heading">
+                        Recent News
+                        <template if:true={hasNews}>
+                            <span class="article-count-label">({articleCount} loaded)</span>
+                        </template>
+                    </h3>
+
+                    <!-- News error -->
+                    <template if:true={hasNewsError}>
+                        <div class="inline-error">
+                            <lightning-icon icon-name="utility:warning" size="small" variant="warning"></lightning-icon>
+                            <span>{newsError}</span>
+                        </div>
+                    </template>
+
+                    <!-- No news state -->
+                    <template if:false={hasNews}>
+                        <template if:false={hasNewsError}>
+                            <div class="empty-state">
+                                <lightning-icon icon-name="utility:news" size="large" class="empty-icon"></lightning-icon>
+                                <p class="empty-state-title">No news found</p>
+                                <p class="empty-state-body">No recent articles were returned for <strong>{activeTicker}</strong>. Try a different ticker or increase the news limit.</p>
+                            </div>
+                        </template>
+                    </template>
+
+                    <!-- Article cards -->
+                    <template if:true={hasNews}>
+                        <div class="news-list">
+                            <template for:each={news} for:item="article">
+                                <div key={article.id} class="news-card">
+
+                                    <!-- Article image -->
+                                    <template if:true={article.hasImage}>
+                                        <div class="news-image-wrap">
+                                            <img
+                                                src={article.imageUrl}
+                                                alt={article.title}
+                                                class="news-image"
+                                                onerror={handleImageError}
+                                            />
+                                        </div>
+                                    </template>
+
+                                    <div class="news-card-body">
+
+                                        <!-- Publisher row -->
+                                        <div class="news-publisher-row">
+                                            <template if:true={article.hasPublisherLogo}>
+                                                <img
+                                                    src={article.publisherFaviconUrl}
+                                                    alt={article.publisherName}
+                                                    class="publisher-favicon"
+                                                    onerror={handleImageError}
+                                                />
+                                            </template>
+                                            <span class="publisher-name">{article.publisherName}</span>
+                                            <span class="news-date">{article.formattedDate}</span>
+                                        </div>
+
+                                        <!-- Title -->
+                                        <h4 class="news-title">
+                                            <a
+                                                href={article.articleUrl}
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                                class="news-title-link"
+                                            >{article.title}</a>
+                                        </h4>
+
+                                        <!-- Author -->
+                                        <template if:true={article.author}>
+                                            <p class="news-author">By {article.author}</p>
+                                        </template>
+
+                                        <!-- Description -->
+                                        <template if:true={article.description}>
+                                            <p class="news-description">{article.description}</p>
+                                        </template>
+
+                                        <!-- Tickers -->
+                                        <template if:true={article.hasTickers}>
+                                            <div class="pill-row">
+                                                <template for:each={article.tickerItems} for:item="t">
+                                                    <span key={t.key} class="pill pill-ticker">{t.label}</span>
+                                                </template>
+                                            </div>
+                                        </template>
+
+                                        <!-- Keywords -->
+                                        <template if:true={article.hasKeywords}>
+                                            <div class="pill-row">
+                                                <template for:each={article.keywordItems} for:item="k">
+                                                    <span key={k.key} class="pill pill-keyword">{k.label}</span>
+                                                </template>
+                                            </div>
+                                        </template>
+
+                                        <!-- Insights -->
+                                        <template if:true={article.hasInsights}>
+                                            <div class="insights-list">
+                                                <template for:each={article.insightItems} for:item="ins">
+                                                    <div key={ins.key} class={ins.sentimentClass}>
+                                                        <span class="insight-ticker">{ins.ticker}</span>
+                                                        <span class="insight-label">{ins.sentimentLabel}</span>
+                                                        <span class="insight-reasoning">{ins.sentimentReasoning}</span>
+                                                    </div>
+                                                </template>
+                                            </div>
+                                        </template>
+
+                                        <!-- Footer links -->
+                                        <div class="news-footer-links">
+                                            <a
+                                                href={article.articleUrl}
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                                class="footer-link"
+                                            >Read article ↗</a>
+                                            <template if:true={article.hasAmpUrl}>
+                                                <a
+                                                    href={article.ampUrl}
+                                                    target="_blank"
+                                                    rel="noopener noreferrer"
+                                                    class="footer-link footer-link-amp"
+                                                >AMP ↗</a>
+                                            </template>
+                                        </div>
+
+                                    </div>
+                                </div>
+                            </template>
+                        </div>
+
+                        <!-- Load More -->
+                        <template if:true={hasNextPage}>
+                            <div class="load-more-wrap">
+                                <lightning-button
+                                    label="Load More News"
+                                    variant="neutral"
+                                    icon-name="utility:chevrondown"
+                                    disabled={isLoadingMore}
+                                    onclick={handleLoadMore}
+                                ></lightning-button>
+                                <template if:true={isLoadingMore}>
+                                    <lightning-spinner alternative-text="Loading more" size="small"></lightning-spinner>
+                                </template>
+                            </div>
+                        </template>
+
+                    </template>
+                </div>
+            </div>
+
+        </template>
+        <!-- /not loading -->
+
+    </div>
+</template>
